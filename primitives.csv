@@ -1,0 +1,47 @@
+primitive,group,unit,scale,range_lo,range_hi,description
+energy_price_usd_per_kwh,shared,USD/kWh,lin,0.02,0.5,electricity price; the single shared primitive feeding every powered dimension
+areal_density_bit_per_in2,storage,bit/in^2,log,1e+11,5e+12,HDD areal recording density
+disk_recording_area_in2,storage,in^2,log,20,400,total recording area per drive (platters x usable area)
+price_per_drive_usd,storage,USD/drive,log,40,800,purchase price of one drive
+drive_lifetime_yr,storage,yr,lin,2,10,service life of a drive before replacement
+data_retention_yr,storage,yr,log,0.25,10,how long a stored byte resides (media replacement horizon & resident-power window)
+storage_w_per_tb,storage,W/TB,log,0.05,10,resident power draw of disk per TB stored
+transit_usd_per_gbps_month,bandwidth,USD/(Gbps*month),log,30,3000,IP transit price per Gbps per month
+port_usd_per_gbps,bandwidth,USD/Gbps,log,5,500,switch/router port capital per Gbps of capacity
+port_lifetime_yr,bandwidth,yr,lin,2,8,service life of network port hardware
+link_utilization,bandwidth,fraction,lin,0.05,0.8,average link utilisation (delivered bytes / capacity)
+relay_fanout,bandwidth,peers,log,1,32,number of peers a transaction is relayed to (bandwidth demand multiplier)
+server_usd,compute,USD/server,log,500,30000,purchase price of a compute server
+server_lifetime_yr,compute,yr,lin,2,6,service life of a compute server
+cores_per_server,compute,cores,log,8,256,usable cores per server
+w_per_core,compute,W/core,log,1,25,power draw per core under load
+ops_per_s_per_core,compute,op/s/core,log,1e+08,2e+10,validation ops per second per core (script ops + sig-verify ops)
+dram_usd_per_gb,memory,USD/GB,log,1,25,DRAM price per GB
+dram_lifetime_yr,memory,yr,lin,2,8,service life of DRAM before replacement
+dram_w_per_gb,memory,W/GB,log,0.05,0.7,DRAM power draw per GB
+mem_residency_s,memory,s,log,1,1e+07,how long a transaction's UTXO/mempool footprint resides in DRAM
+ssd_iops,state_io,access/s,log,1000,1e+06,random IOPS of the state device
+ssd_usd,state_io,USD/device,log,40,1500,purchase price of the state device
+ssd_lifetime_yr,state_io,yr,lin,2,6,service life of the state device
+ssd_w,state_io,W,log,0.5,12,power draw of the state device under load
+asic_j_per_th,hashing,J/TH,log,5,500,ASIC energy efficiency (joules per terahash)
+network_hashrate_hps,hashing,hash/s,log,1e+15,2e+22,total network hashrate (security level chosen independently of tx count)
+tx_bytes,workload,byte/tx,log,200,200000,"serialized transaction size (feeds storage media, storage power, bandwidth)"
+compute_ops_per_tx,workload,op/tx,log,10000,1e+08,validation ops per transaction (script execution + signature verification)
+state_accesses_per_tx,workload,access/tx,log,1,500,UTXO reads + writes per transaction
+mem_bytes_per_tx,workload,byte/tx,log,50,5000,UTXO/mempool DRAM footprint per transaction
+block_time_s,validation,s,log,1,3600,"block interval T; the block Merkle tree has b=n*T leaves, depth log2(n*T)"
+merkle_sha_ops_per_node,validation,op/node,log,1,8,SHA256 ops to hash one Merkle inclusion-path node (priced at the compute primitive)
+utxo_window_s,validation,s,log,1000,1e+09,effective accumulation window: utxo_set_size = n*utxo_window_s (grows with cumulative throughput)
+eps_storage_media,supply,elasticity,elasticity,1.5,25,"supply elasticity of disk media (perfectly elastic, eps=inf, with probability 0.3; otherwise log-uniform in [1.5,25])"
+eps_storage_power,supply,elasticity,elasticity,1.5,25,"supply elasticity of disk resident power (perfectly elastic, eps=inf, with probability 0.3; otherwise log-uniform in [1.5,25])"
+eps_bandwidth,supply,elasticity,elasticity,1.5,25,"supply elasticity of network bandwidth (perfectly elastic, eps=inf, with probability 0.3; otherwise log-uniform in [1.5,25])"
+eps_compute,supply,elasticity,elasticity,1.5,25,"supply elasticity of compute (perfectly elastic, eps=inf, with probability 0.3; otherwise log-uniform in [1.5,25])"
+eps_memory,supply,elasticity,elasticity,1.5,25,"supply elasticity of DRAM (perfectly elastic, eps=inf, with probability 0.3; otherwise log-uniform in [1.5,25])"
+eps_state_io,supply,elasticity,elasticity,1.5,25,"supply elasticity of state I/O (perfectly elastic, eps=inf, with probability 0.3; otherwise log-uniform in [1.5,25])"
+n0_storage_media,supply,tx/s,log,1,1e+06,abundance baseline n0 (disk media)
+n0_storage_power,supply,tx/s,log,1,1e+06,abundance baseline n0 (disk power)
+n0_bandwidth,supply,tx/s,log,1,1e+06,abundance baseline n0 (bandwidth)
+n0_compute,supply,tx/s,log,1,1e+06,abundance baseline n0 (compute)
+n0_memory,supply,tx/s,log,1,1e+06,abundance baseline n0 (memory)
+n0_state_io,supply,tx/s,log,1,1e+06,abundance baseline n0 (state I/O)

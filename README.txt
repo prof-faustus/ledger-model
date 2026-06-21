@@ -1,13 +1,29 @@
 LEDGER ECONOMY MODEL — ground-up, processing-based, two separate subsystems.
-All four files live in ONE folder. No subfolders, no path setup.
+All files live in ONE folder. No subfolders, no path setup.
 
-REQUIREMENT: Python 3.9+ and numpy.   pip install numpy
+REQUIREMENT: Python 3.9+ and numpy (matplotlib optional, for the PNG figure).
+    pip install numpy matplotlib
+
+FILES:
+  ledger_model.py    — the architecture (functions, nodes, hashing/processing).
+  cost_layer.py      — the COST layer, REBUILT from physical/economic primitives.
+                       Every $/byte, $/op, $/access, $/hash is DERIVED from named
+                       primitives (areal density, $/drive, W/TB, $/Gbps, ops/s,
+                       J/TH, $/kWh, ...), each a free variable with a wide range.
+                       No unit price is hand-picked; the figure is an ENSEMBLE.
+  test_model.py      — 21 structural checks (fast). Prints PASS/FAIL per check.
+  test_scenarios.py  — randomized every-scenario test + full primitive sweep.
+                       Checkpointed + fail-fast; writes the CSV/PNG artifacts.
 
 RUN (from inside this folder):
     python test_model.py && python test_scenarios.py
 
-  test_model.py      — 14 structural checks (fast). Prints PASS/FAIL per check.
-  test_scenarios.py  — randomized every-scenario test. Checkpointed + fail-fast.
+ARTIFACTS written by test_scenarios.py (every number recreatable from the repo):
+  primitives.csv  — every primitive, its group/unit/scale and swept [lo,hi] range.
+  dimensions.csv  — every cost dimension, its kappa0 derivation + primitives used.
+  ensemble.csv    — cost-vs-throughput figure DATA: n, c/security/processing
+                    median + 10/90 envelope across the whole sweep.
+  ensemble.png    — the ensemble figure (median + 10/90 envelope; never one curve).
 
 SCALE IT UP (your hardware):
     python test_scenarios.py 100000      # run 100000 random scenarios

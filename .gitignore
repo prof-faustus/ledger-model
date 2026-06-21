@@ -1,3 +1,7 @@
 # Python bytecode cache (regenerable, machine-specific)
 __pycache__/
 *.pyc
+
+# stale ad-hoc run log from the previous (pre-rebuild) model; superseded by
+# full_run.log (canonical) and the CSV/PNG artifacts.
+scenario_run.log

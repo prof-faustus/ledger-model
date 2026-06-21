@@ -238,6 +238,73 @@ Three interacting margins, all derived, none assumed:
 - `cost_per_tx(n)`: equation (9) — the two separate terms and the curve.
 - `equilibrium`: hash allocation, node configuration, fee formation (Layer 4).
 
+## Addendum — the cost layer, rebuilt from primitives (`cost_layer.py`)
+
+The first cut of §2.2 had a defect serious enough to call fraud: each resource was
+collapsed to **one hand-picked unit price** `κ_f^0`, and the cost-vs-throughput
+figure was **a single tuned curve** from one parameter set. A drawing, not a model.
+
+The rebuilt cost layer derives **every** dimension from named physical / economic
+primitives, each primitive a **free variable with an explicit wide range**, and
+reports the figure as an **ensemble** over the full joint sweep — never one curve.
+
+**Dimensions (each its own function, its own supply elasticity):**
+
+| dimension | unit | κ⁰ derived from |
+|---|---|---|
+| storage media | $/byte | areal density (bit/in²), recording area, $/drive, drive lifetime, retention |
+| storage power | $/(byte·s) | W/TB, $/kWh, retention |
+| bandwidth | $/byte | $/Gbps transit, port $/Gbps, port lifetime, utilization, relay fanout |
+| compute (exec + sig-verify) | $/op | $/server, lifetime, cores, W/core, $/kWh, ops/s |
+| memory (UTXO + mempool DRAM) | $/(byte·s) | $/GB-DRAM, lifetime, W/GB, $/kWh, residency |
+| state I/O (UTXO r/w) | $/access | device IOPS, $/device, lifetime, W, $/kWh |
+| **hashing** (security, separate) | $/hash | ASIC J/TH, $/kWh |
+
+**energy** `$/kWh` is the single shared primitive feeding every powered dimension
+(storage power, compute, memory, state I/O, and hashing) — and only those.
+
+**Per-transaction demand is logarithmic in `n` — validation uses Merkle trees.**
+Treating per-tx demand as constant in `n` is the *linear-cost error*. It is not
+constant: the block Merkle tree has `b = n·T` leaves (`T` = block time, a swept
+primitive), so each transaction's inclusion-proof path has depth `log₂(n·T)`, and
+the per-tx CPU-SHA256 work (priced at the compute primitive) is
+`merkle_sha_ops_per_node · log₂(n·T)`. UTXO membership is a depth-`log₂(utxo_set_size)`
+authenticated lookup with `utxo_set_size = n·utxo_window_s` (grows with cumulative
+throughput), so per-tx state demand scales by `log₂(n·utxo_window_s)`. Demand
+`δ̄_f(n)` is therefore a (logarithmic) function of `n`, on top of the elasticity.
+
+Per-dimension price rises with **aggregate** demand `D_f(n)=n·δ̄_f(n)` through a
+constant-elasticity supply curve `Q = A·P^ε ⇒ P=(Q/A)^{1/ε}`, giving
+`κ_f(n)=κ_f^0·(D_f(n)/D_f^0)^{1/ε_f}`. Each `ε_f` and baseline `n0_f` is its own
+free variable, swept — nothing is set to shape the curve. `ε_f→∞` ⇒ a flat
+(perfectly elastic) input, leaving only the logarithmic demand growth.
+
+    c(n) = G/n  +  Σ_{d∈ processing dims}  κ_d^0 · (D_d(n)/D_d^0)^{1/ε_d} · δ̄_d(n)
+    D_d(n) = n · δ̄_d(n),   δ̄_d(n) logarithmic for compute & state I/O
+
+Security `G = H·($/hash)` with `$/hash` from ASIC efficiency and electricity; `G`
+carries **no `n`**, so security per tx is exactly `G/n` and falls as `1/n`.
+Hashing is excluded from every processing dimension. There is **no LINEAR
+(block-size) term**: the only `n`-dependence in processing is (i) logarithmic
+Merkle/UTXO depth and (ii) the elasticity factor. The product is provably
+**SUBLINEAR** — `proc(n_max)/proc(n_min)` is orders of magnitude below the linear
+ratio `n_max/n_min` for every scenario (a checked invariant).
+
+**The figure is the ensemble.** `test_scenarios.py` sweeps the full joint range,
+evaluates `c(n)` over a 61-point grid `n∈[1,10¹²]` tx/s for every scenario, and
+writes the **median and 10/90 envelope** (`ensemble.csv`, `ensemble.png`) plus the
+primitive ranges (`primitives.csv`) and dimension derivations (`dimensions.csv`).
+Every number is recreatable from the repo and the base seed alone.
+
+**Cost-layer invariants checked on EVERY scenario (not by eye):** security `= G/n`
+exactly and strictly falling as `1/n`; per-tx demand logarithmic in `n`; processing
+monotone non-decreasing; under all-elastic, processing grows only logarithmically
+(no LINEAR term); per-tx processing **SUBLINEAR** (`proc` ratio ≪ `n` ratio);
+hashing ⟂ processing both ways; the derived object model reproduces the vectorised
+`c(n)` exactly.
+
+---
+
 Tests must verify, at minimum: (i) hashing `G` is independent of `n` and of the
 validation subsystem; (ii) changing a validation parameter never changes `G` and
 vice versa (separation); (iii) winner-take-all shares sum to 1 and reduce to

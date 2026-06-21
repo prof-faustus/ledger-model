@@ -4,7 +4,9 @@ Structural tests for the ground-up ledger model.  These do not check a curve
 requires.  Run: python tests/test_model.py
 """
 import sys, os
-sys.stdout.reconfigure(line_buffering=True) if hasattr(sys.stdout, "reconfigure") else None
+if hasattr(sys.stdout, "reconfigure"):
+    try: sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    except Exception: sys.stdout.reconfigure(line_buffering=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
 for cand in (os.path.join(HERE, "..", "src"), HERE, os.path.join(HERE, "..")):
     if os.path.exists(os.path.join(cand, "ledger_model.py")):
@@ -13,8 +15,9 @@ try:
     import numpy as np
     from ledger_model import (TxType, Population, Function, Node, HashProvider, Pool,
                               HashingSubsystem, ProcessingSubsystem, LedgerEconomy)
+    import cost_layer as CL
 except Exception as e:
-    print("FATAL: need numpy and ledger_model.py beside this file (or in ../src). Detail:", e)
+    print("FATAL: need numpy, ledger_model.py and cost_layer.py beside this file. Detail:", e)
     sys.exit(2)
 
 results = []
@@ -177,6 +180,127 @@ proc_b = ProcessingSubsystem(F_big, pop)
 ok_big = np.isfinite(LedgerEconomy(hashing, proc_b).cost_per_tx(1e6))
 check("(vii) model runs unchanged for |F|=3 and |F|≈1000",
       ok_small and ok_big, f"|F|=3 ok={ok_small}, |F|={len(F_big)} ok={ok_big}")
+
+
+# ========================================================================== #
+#  REBUILT COST LAYER — every dimension derived from primitives, no number    #
+#  hand-picked, the figure an ENSEMBLE not one curve.  (cost_layer.py)         #
+# ========================================================================== #
+NS = CL.NS_DEFAULT
+rngc = np.random.default_rng(20260621)
+prim = CL.sample_primitives(rngc)
+dims = CL.derive_dimensions(prim)
+
+# === (viii) every cost dimension is DERIVED from primitives (finite, >0) === #
+all_pos = all(np.isfinite(d.kappa0) and d.kappa0 > 0 for d in dims)
+# independently re-derive ONE dimension's unit price from the raw primitives:
+upj = prim["energy_price_usd_per_kwh"] / 3.6e6
+cap_bytes = prim["areal_density_bit_per_in2"] * prim["disk_recording_area_in2"] / 8.0
+media_hand = (prim["price_per_drive_usd"] / cap_bytes) * (prim["data_retention_yr"] / prim["drive_lifetime_yr"])
+media_mod = next(d.kappa0 for d in dims if d.name == "storage_media")
+check("(viii) every cost dimension derived from physical/economic primitives (none hand-picked)",
+      all_pos and abs(media_hand - media_mod) <= 1e-18 + 1e-12 * media_hand,
+      f"{len(dims)} dims, e.g. storage_media={media_mod:.3e} $/byte = $/drive÷capacity×(ret/life)")
+
+# === (ix) SECURITY term equals G/n exactly and falls as 1/n ================ #
+econ, _dims, G = CL.build_economy(prim)
+Gp = CL.security_G(prim)
+exact = all(abs(econ.security_per_tx(n) * n - G) <= 1e-9 * G for n in NS)
+one_over_n = abs(econ.security_per_tx(1e7) - econ.security_per_tx(1e6) / 10.0) <= 1e-9 * econ.security_per_tx(1e7)
+n_indep = (CL.security_G(prim) == Gp)  # G has no n-argument: structurally tx-count-independent
+check("(ix) security term equals G/n exactly, falls as 1/n, G independent of tx count",
+      exact and one_over_n and n_indep and abs(G - Gp) <= 1e-9 * G,
+      f"G={G:.4g} USD/s; G/n·n≡G; 10× n ⇒ ¹⁄₁₀ security")
+
+# === (x) processing EXCLUDES hashing; hashing ⟂ processing both ways ======= #
+F_der = CL.build_functions(prim)
+n_sec = sum(1 for f in F_der if f.is_security)
+n_proc = sum(1 for f in F_der if not f.is_security)
+# perturb hashing primitives ⇒ processing curve must not move
+prim_h = dict(prim); prim_h["network_hashrate_hps"] *= 9.0; prim_h["asic_j_per_th"] *= 4.0
+_, proc0, _ = CL.curve(prim, NS); _, proc_h, _ = CL.curve(prim_h, NS)
+# perturb a processing-only primitive ⇒ security G must not move
+prim_p = dict(prim); prim_p["cores_per_server"] *= 2.0; prim_p["ssd_iops"] *= 3.0
+check("(x) processing dimensions exclude hashing; hashing ⟂ processing (both directions)",
+      n_sec == 1 and n_proc == len(CL.PROC_DIMS)
+      and np.array_equal(proc0, proc_h)
+      and CL.security_G(prim_p) == G,
+      f"{n_proc} processing dims, 1 separate security dim; ΔG_from_processing=0, Δproc_from_hashing=0")
+
+# === (xi) processing rises via LOG demand + elasticities; no LINEAR term ==== #
+# perfectly-elastic inputs remove the elasticity rise; the ONLY remaining
+# n-dependence is the logarithmic Merkle/UTXO demand ⇒ at most log growth.
+pe = CL.processing_inputs_elastic(prim, NS)
+log_only = bool(np.all(np.diff(pe) >= -1e-15 * (pe[:-1] + 1e-300))) and (pe[-1] / pe[0] < 1e3)
+# object path with every elasticity = ∞ (demand_of_n preserved) must match it
+Finf = [Function(f.name, dict(f.demand_coeffs), f.unit_price0, f.capacity_unit,
+                 float("inf"), f.is_security, f.nonlinear, f.demand_of_n) for f in F_der]
+pop_der = CL.build_population(prim)
+proc_inf = ProcessingSubsystem(Finf, pop_der)
+obj_vals = np.array([proc_inf.cost_per_tx(n) for n in NS])
+obj_match = bool(np.allclose(obj_vals, pe, rtol=1e-9))
+# finite elasticities ⇒ processing non-decreasing in n
+nondec = bool(np.all(np.diff(proc0) >= -1e-15 * (proc0[:-1] + 1e-300)))
+check("(xi) processing rises via logarithmic demand + supply elasticities, monotone (no LINEAR term)",
+      log_only and obj_match and nondec,
+      "ε=∞ ⇒ only Merkle/UTXO log growth; ε<∞ adds (D(n)/D₀)^{1/ε}; both sublinear")
+
+# === (xii) ENERGY is the single shared primitive feeding all powered dims === #
+prim_e = dict(prim); prim_e["energy_price_usd_per_kwh"] = prim["energy_price_usd_per_kwh"] * 2.0
+d0 = {d.name: d.kappa0 for d in CL.derive_dimensions(prim)}
+d1 = {d.name: d.kappa0 for d in CL.derive_dimensions(prim_e)}
+moved = {k for k in d0 if abs(d1[k] - d0[k]) > 1e-18 + 1e-12 * d0[k]}
+unmoved = {k for k in d0 if k not in moved}
+G_moved = CL.security_G(prim_e) != G
+check("(xii) energy is the single shared primitive (moves powered dims + hashing, not the rest)",
+      moved == {"storage_power", "compute", "memory", "state_io"}
+      and unmoved == {"storage_media", "bandwidth"} and G_moved,
+      f"energy↑ moved {sorted(moved)} + G; left {sorted(unmoved)} unchanged")
+
+# === (xiii) the cost-vs-throughput figure is an ENSEMBLE, never one curve === #
+summ = CL.ensemble(np.random.default_rng(424242), 600, NS)
+ordered = bool(np.all(summ["c_p10"] <= summ["c_median"] + 1e-18)
+               and np.all(summ["c_median"] <= summ["c_p90"] + 1e-18))
+has_spread = bool(np.any(summ["c_p90"] > summ["c_p10"] * (1 + 1e-9)))
+check("(xiii) cost-vs-throughput figure is the ENSEMBLE (median + 10/90 envelope), not one tuned curve",
+      ordered and has_spread,
+      f"600 scenarios: p10≤median≤p90 ∀n, envelope width>0 (max p90/p10={np.max(summ['c_p90']/summ['c_p10']):.1f}×)")
+
+# === (xiv) derived object path == vectorised path (no hidden second model) == #
+_, _, cvec = CL.curve(prim, NS)
+max_rel = max(abs(econ.cost_per_tx(NS[i]) - cvec[i]) / (abs(cvec[i]) + 1e-300)
+              for i in (0, len(NS)//2, len(NS) - 1))
+check("(xiv) derived LedgerEconomy reproduces the vectorised c(n) (single coherent model)",
+      max_rel < 1e-9, f"max rel err object-vs-vector = {max_rel:.1e}")
+
+# === (xv) per-tx DEMAND is logarithmic in n (Merkle path + UTXO depth) ====== #
+dim_c = next(d for d in dims if d.name == "compute")
+dim_s = next(d for d in dims if d.name == "state_io")
+dim_m = next(d for d in dims if d.name == "storage_media")
+grows_c = float(dim_c.dem(NS[-1])) > float(dim_c.dem(NS[0])) * (1 + 1e-9)
+grows_s = float(dim_s.dem(NS[-1])) > float(dim_s.dem(NS[0])) * (1 + 1e-9)
+const_m = abs(float(dim_m.dem(NS[-1])) - float(dim_m.dem(NS[0]))) <= 1e-12 * float(dim_m.dem(NS[0]))
+T = prim["block_time_s"]; sha = prim["merkle_sha_ops_per_node"]
+hand_c = prim["compute_ops_per_tx"] + sha * np.log2(max(2.0, NS[-1] * T))  # Merkle path depth
+check("(xv) per-transaction demand is logarithmic in n (Merkle depth log₂(n·T), UTXO depth log₂(set))",
+      grows_c and grows_s and const_m and abs(hand_c - float(dim_c.dem(NS[-1]))) <= 1e-9 * hand_c,
+      f"over n∈[1,1e12]: compute demand ×{float(dim_c.dem(NS[-1]))/float(dim_c.dem(NS[0])):.2f}, "
+      f"state ×{float(dim_s.dem(NS[-1]))/float(dim_s.dem(NS[0])):.2f}; storage byte-demand flat")
+
+# === (xvi) per-transaction processing is SUBLINEAR (orders below linear) ==== #
+slr = CL.sublinearity_ratio(prim, NS)
+orders = int(round(np.log10(1.0 / slr)))
+check("(xvi) per-transaction processing is SUBLINEAR: proc(n_max)/proc(n_min) ≪ n_max/n_min",
+      slr < 1e-2,
+      f"proc grows only {slr:.2e}× as fast as linear (≈{orders} orders of magnitude below linear)")
+
+# emit the static audit CSVs (ranges + derivations) so even running only this
+# file leaves the primitive ranges and dimension formulas on disk.
+try:
+    CL.write_primitives_csv("primitives.csv")
+    CL.write_dimensions_csv("dimensions.csv")
+except Exception as _e:
+    print("  (warning: could not write audit CSVs:", _e, ")")
 
 
 # --------------------------------------------------------------------------- #

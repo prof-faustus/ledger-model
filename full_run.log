@@ -1,0 +1,81 @@
+[PASS] (i) hashing G independent of transaction count  — G=301.5 USD/s for 1 tx or 1e15 tx
+[PASS] (ii) changing a validation price does NOT change hashing G  — validation ⟂ hashing
+[PASS] (ii) changing a hashing parameter does NOT change processing cost  — hashing ⟂ validation
+[PASS] (iii) win shares sum to 1  — Σp=1.000000
+[PASS] (iii) three symmetric miners ⇒ 33% each (1→100,3→33,10→10)  — shares=[0.333, 0.333, 0.333]
+[PASS] (iii) ten symmetric miners ⇒ 10% each  — 10×10%
+[PASS] (iii) asymmetric hashrate ⇒ proportional shares (75/25), not 1/N  — big=0.750, small=0.250
+[PASS] (iv) heterogeneous nodes price the SAME tx differently  — fast_sig=1.264e-07, fast_store=2.829e-07 USD/tx
+[PASS] (iv) heterogeneous nodes bind on DIFFERENT functions  — fast_sig bound by 'storage', fast_store bound by 'sig_verify'
+[PASS] (v) free hash provider moves to the better pool  — free → A
+[PASS] (v) contractually locked hash provider stays put  — locked stays at B (worse) by contract
+[PASS] (vi) cost curve falls to an interior minimum then rises  — min at n≈1.36e+08, c_min≈1.15e-05 USD/tx
+[PASS] (vi) with all inputs perfectly elastic, the rising arm disappears (monotone fall)  — elasticity controls the RHS, not block size
+[PASS] (vii) model runs unchanged for |F|=3 and |F|≈1000  — |F|=3 ok=True, |F|=1001 ok=True
+[PASS] (viii) every cost dimension derived from physical/economic primitives (none hand-picked)  — 6 dims, e.g. storage_media=2.236e-11 $/byte = $/drive÷capacity×(ret/life)
+[PASS] (ix) security term equals G/n exactly, falls as 1/n, G independent of tx count  — G=2.135 USD/s; G/n·n≡G; 10× n ⇒ ¹⁄₁₀ security
+[PASS] (x) processing dimensions exclude hashing; hashing ⟂ processing (both directions)  — 6 processing dims, 1 separate security dim; ΔG_from_processing=0, Δproc_from_hashing=0
+[PASS] (xi) processing rises via logarithmic demand + supply elasticities, monotone (no LINEAR term)  — ε=∞ ⇒ only Merkle/UTXO log growth; ε<∞ adds (D(n)/D₀)^{1/ε}; both sublinear
+[PASS] (xii) energy is the single shared primitive (moves powered dims + hashing, not the rest)  — energy↑ moved ['compute', 'memory', 'state_io', 'storage_power'] + G; left ['bandwidth', 'storage_media'] unchanged
+[PASS] (xiii) cost-vs-throughput figure is the ENSEMBLE (median + 10/90 envelope), not one tuned curve  — 600 scenarios: p10≤median≤p90 ∀n, envelope width>0 (max p90/p10=623513.1×)
+[PASS] (xiv) derived LedgerEconomy reproduces the vectorised c(n) (single coherent model)  — max rel err object-vs-vector = 0.0e+00
+[PASS] (xv) per-transaction demand is logarithmic in n (Merkle depth log₂(n·T), UTXO depth log₂(set))  — over n∈[1,1e12]: compute demand ×1.02, state ×3.97; storage byte-demand flat
+[PASS] (xvi) per-transaction processing is SUBLINEAR: proc(n_max)/proc(n_min) ≪ n_max/n_min  — proc grows only 3.50e-08× as fast as linear (≈7 orders of magnitude below linear)
+
+23/23 structural checks passed.
+[start] 5000 scenarios, base_seed=20260621, checkpoint every 200 or 30s. Fail-fast ON.
+[start] rebuilt cost layer: 46 primitives swept, 6 processing dimensions + separate hashing, c(n) on 61-pt grid n∈[1,1e+12] tx/s; per-tx demand LOGARITHMIC in n (Merkle/UTXO depth).
+[ckpt] 200/5000 ok | elapsed    3.1s |   65.0/s | het_priced 196 | het_bind 104 | interior_min 196 | sublinear≥2ord 200 | cost_inv_fail 0 | failures 0
+[ckpt] 400/5000 ok | elapsed    6.5s |   62.0/s | het_priced 395 | het_bind 210 | interior_min 394 | sublinear≥2ord 400 | cost_inv_fail 0 | failures 0
+[ckpt] 600/5000 ok | elapsed    9.3s |   64.4/s | het_priced 592 | het_bind 314 | interior_min 587 | sublinear≥2ord 600 | cost_inv_fail 0 | failures 0
+[ckpt] 800/5000 ok | elapsed   11.7s |   68.1/s | het_priced 790 | het_bind 414 | interior_min 782 | sublinear≥2ord 800 | cost_inv_fail 0 | failures 0
+[ckpt] 1000/5000 ok | elapsed   14.9s |   66.9/s | het_priced 988 | het_bind 511 | interior_min 977 | sublinear≥2ord 1000 | cost_inv_fail 0 | failures 0
+[ckpt] 1200/5000 ok | elapsed   17.1s |   70.1/s | het_priced 1185 | het_bind 599 | interior_min 1168 | sublinear≥2ord 1200 | cost_inv_fail 0 | failures 0
+[ckpt] 1400/5000 ok | elapsed   20.4s |   68.5/s | het_priced 1381 | het_bind 687 | interior_min 1362 | sublinear≥2ord 1400 | cost_inv_fail 0 | failures 0
+[ckpt] 1600/5000 ok | elapsed   23.9s |   66.9/s | het_priced 1580 | het_bind 787 | interior_min 1556 | sublinear≥2ord 1600 | cost_inv_fail 0 | failures 0
+[ckpt] 1800/5000 ok | elapsed   27.1s |   66.4/s | het_priced 1777 | het_bind 891 | interior_min 1751 | sublinear≥2ord 1800 | cost_inv_fail 0 | failures 0
+[ckpt] 2000/5000 ok | elapsed   29.7s |   67.2/s | het_priced 1974 | het_bind 975 | interior_min 1943 | sublinear≥2ord 2000 | cost_inv_fail 0 | failures 0
+[ckpt] 2200/5000 ok | elapsed   32.4s |   68.0/s | het_priced 2167 | het_bind 1068 | interior_min 2137 | sublinear≥2ord 2200 | cost_inv_fail 0 | failures 0
+[ckpt] 2400/5000 ok | elapsed   35.1s |   68.3/s | het_priced 2362 | het_bind 1162 | interior_min 2330 | sublinear≥2ord 2400 | cost_inv_fail 0 | failures 0
+[ckpt] 2600/5000 ok | elapsed   38.3s |   67.9/s | het_priced 2559 | het_bind 1261 | interior_min 2527 | sublinear≥2ord 2600 | cost_inv_fail 0 | failures 0
+[ckpt] 2800/5000 ok | elapsed   40.9s |   68.5/s | het_priced 2757 | het_bind 1381 | interior_min 2723 | sublinear≥2ord 2800 | cost_inv_fail 0 | failures 0
+[ckpt] 3000/5000 ok | elapsed   43.5s |   69.0/s | het_priced 2955 | het_bind 1474 | interior_min 2917 | sublinear≥2ord 3000 | cost_inv_fail 0 | failures 0
+[ckpt] 3200/5000 ok | elapsed   46.6s |   68.6/s | het_priced 3151 | het_bind 1584 | interior_min 3111 | sublinear≥2ord 3200 | cost_inv_fail 0 | failures 0
+[ckpt] 3400/5000 ok | elapsed   49.8s |   68.2/s | het_priced 3351 | het_bind 1687 | interior_min 3309 | sublinear≥2ord 3400 | cost_inv_fail 0 | failures 0
+[ckpt] 3600/5000 ok | elapsed   53.4s |   67.4/s | het_priced 3548 | het_bind 1802 | interior_min 3498 | sublinear≥2ord 3600 | cost_inv_fail 0 | failures 0
+[ckpt] 3800/5000 ok | elapsed   56.1s |   67.8/s | het_priced 3745 | het_bind 1905 | interior_min 3693 | sublinear≥2ord 3800 | cost_inv_fail 0 | failures 0
+[ckpt] 4000/5000 ok | elapsed   58.6s |   68.3/s | het_priced 3944 | het_bind 2004 | interior_min 3892 | sublinear≥2ord 4000 | cost_inv_fail 0 | failures 0
+[ckpt] 4200/5000 ok | elapsed   61.6s |   68.2/s | het_priced 4141 | het_bind 2104 | interior_min 4084 | sublinear≥2ord 4200 | cost_inv_fail 0 | failures 0
+[ckpt] 4400/5000 ok | elapsed   64.5s |   68.2/s | het_priced 4338 | het_bind 2220 | interior_min 4279 | sublinear≥2ord 4400 | cost_inv_fail 0 | failures 0
+[ckpt] 4600/5000 ok | elapsed   68.2s |   67.5/s | het_priced 4536 | het_bind 2333 | interior_min 4474 | sublinear≥2ord 4600 | cost_inv_fail 0 | failures 0
+[ckpt] 4800/5000 ok | elapsed   71.0s |   67.6/s | het_priced 4733 | het_bind 2447 | interior_min 4669 | sublinear≥2ord 4800 | cost_inv_fail 0 | failures 0
+[ckpt] 5000/5000 ok | elapsed   74.5s |   67.1/s | het_priced 4931 | het_bind 2543 | interior_min 4862 | sublinear≥2ord 5000 | cost_inv_fail 0 | failures 0
+
+[DONE] 5000/5000 scenarios passed every invariant in 74.5s.
+       heterogeneity: priced-differently 4931, bound-differently 2543, interior-sweet-spot 4862.
+       cost curves with an interior sweet-spot (derived layer): 4967/5000.
+
+[INVARIANT REPORT]  per-scenario cost-layer invariants  (pass / fail over 5000 scenarios)
+       5000 / 0       security == G/n exactly (all n)
+       5000 / 0       security falls strictly as 1/n
+       5000 / 0       processing monotone non-decreasing in n
+       5000 / 0       per-tx demand logarithmic in n (Merkle/UTXO depth)
+       5000 / 0       all-elastic ⇒ only logarithmic growth (no LINEAR term)
+       5000 / 0       per-tx processing SUBLINEAR (proc ratio ≪ n ratio)
+       5000 / 0       c(n) finite
+       5000 / 0       hashing params never move processing
+       5000 / 0       processing params never move G
+       5000 / 0       derived object path == vectorised c(n)
+   total invariant checks: 50000, passed 50000, failed 0.
+
+[SUBLINEARITY REPORT]  proc(n_max)/proc(n_min) vs the linear ratio n_max/n_min=1e+12
+       5000 / 5000  scenarios ≥ 2 orders of magnitude below linear (proc ratio ≤ 1e-2 × n ratio)
+       5000 / 5000  scenarios ≥ 3 orders of magnitude below linear (proc ratio ≤ 1e-3 × n ratio)
+       4990 / 5000  scenarios ≥ 4 orders of magnitude below linear (proc ratio ≤ 1e-4 × n ratio)
+   worst-case scenario is still 3.3 orders of magnitude below linear (max proc/linear ratio = 4.85e-04); threshold for PASS = 0.01.
+
+[ARTIFACTS]
+   primitives.csv  — every primitive, its group, unit, scale and swept range
+   dimensions.csv  — every cost dimension, its kappa0 derivation, primitives used, elasticity
+   ensemble.csv  — ensemble figure data: n, c/sec/proc median + 10/90 envelope (over 5000 scenarios)
+   ensemble.png  — cost-vs-throughput ENSEMBLE figure

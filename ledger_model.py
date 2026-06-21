@@ -66,6 +66,12 @@ class Function:
     capacity_unit : Q_f — max f-resource units per second per deployed unit.
     elasticity    : ε_f — supply elasticity of f's input (∞ ⇒ flat price).
     is_security    : True only for the hash-provision function (kept separate).
+    demand_of_n    : optional δ̄_f(n) — PER-TRANSACTION demand as a function of
+                     network throughput n.  This is how logarithmic validation
+                     enters: Merkle inclusion-proof depth ~ log2(n·T) and UTXO
+                     membership depth ~ log2(utxo_set_size(n)) make a tx's demand
+                     grow (slowly) with n.  When None the per-tx demand is the
+                     constant δ_f(a) from demand_coeffs (the abundant base case).
     """
     name: str
     demand_coeffs: Dict[str, float]
@@ -74,6 +80,7 @@ class Function:
     elasticity: float = float("inf")
     is_security: bool = False
     nonlinear: Optional[Callable[[Vector, float], float]] = None
+    demand_of_n: Optional[Callable[[float], float]] = None
 
     def demand(self, work: Vector, state: float = 0.0) -> float:
         """δ_f(a): f-resource units consumed by a transaction with work `a`."""
@@ -234,39 +241,49 @@ class ProcessingSubsystem:
     baseline_n: float = 1.0  # reference throughput defining "abundant supply" D_f^0
 
     def __post_init__(self):
-        # Precompute E_μ[δ_f(a)] once per function (the work vector is fixed).
+        # Precompute E_μ[δ_f(a)] once per function (the constant base case).
         self._procf = [f for f in self.functions if not f.is_security]
         ew = self.pop.expected_work()
         self._dbar = {f.name: f.demand(ew) for f in self._procf}
         # D_f^0 defaults to demand created at baseline_n (the abundant-supply
         # reference): at n = baseline_n price = κ_f^0; scarcity lifts it via (8).
         if not self.demand_baseline:
-            self.demand_baseline = {f.name: self.baseline_n * self._dbar[f.name]
+            self.demand_baseline = {f.name: self.baseline_n * self._demand(f, self.baseline_n)
                                     for f in self._procf}
 
     def _proc_functions(self) -> List[Function]:
         return self._procf
 
+    def _demand(self, f: Function, n: float) -> float:
+        """Per-transaction demand δ̄_f at throughput n.  Logarithmic when the
+        function declares demand_of_n (Merkle / UTXO depth); constant otherwise."""
+        if f.demand_of_n is not None:
+            return float(f.demand_of_n(n))
+        return self._dbar[f.name]
+
     def aggregate_demand(self, n: float) -> Dict[str, float]:
-        """Eq. (7): D_f(n) = n · E_μ[δ_f(a)] for each processing function."""
-        return {f.name: n * self._dbar[f.name] for f in self._procf}
+        """Eq. (7'): D_f(n) = n · δ̄_f(n).  δ̄_f(n) may itself grow (logarithmically)
+        with n through Merkle / UTXO authentication depth."""
+        return {f.name: n * self._demand(f, n) for f in self._procf}
 
     def unit_price(self, f: Function, n: float) -> float:
-        """Eq. (8): κ_f(n) = κ_f^0 · (D_f(n)/D_f^0)^{1/ε_f}.  ε=∞ ⇒ flat.
+        """Eq. (8): κ_f(n) = κ_f^0 · (D_f(n)/D_f^0)^{1/ε_f}.  ε=∞ ⇒ flat price.
 
-        Because demand is linear in n, D_f(n)/D_f^0 = n·d̄_f / D_f^0; with the
-        default baseline this equals n/baseline_n exactly."""
+        D_f(n)=n·δ̄_f(n); when δ̄_f grows with n the input is priced on its
+        (larger) aggregate demand — elasticity on top of logarithmic demand."""
         if not np.isfinite(f.elasticity):
             return f.unit_price0
-        D = n * self._dbar[f.name]
+        D = n * self._demand(f, n)
         D0 = self.demand_baseline.get(f.name, D if D > 0 else 1.0)
         if D0 <= 0:
             D0 = 1.0
         return f.unit_price0 * (D / D0) ** (1.0 / f.elasticity)
 
     def cost_per_tx(self, n: float) -> float:
-        """Processing term of Eq. (9): Σ_{f∈F_proc} κ_f(n) · E_μ[δ_f(a)]."""
-        return float(sum(self.unit_price(f, n) * self._dbar[f.name]
+        """Processing term of Eq. (9): Σ_{f∈F_proc} κ_f(n) · δ̄_f(n).  Per-tx demand
+        δ̄_f(n) is logarithmic in n (Merkle/UTXO depth); price κ_f(n) adds the
+        commodity supply elasticity.  The product is provably SUBLINEAR in n."""
+        return float(sum(self.unit_price(f, n) * self._demand(f, n)
                          for f in self._procf))
 
 
